@@ -1,4 +1,4 @@
-# local-voice
+# voice-replies
 
 A Claude Code plugin that reads Claude's answers aloud on your computer, in **Thai, English and Russian**, with one voice. The model ([VoxCPM2](https://huggingface.co/openbmb/VoxCPM2), Apache-2.0) runs locally: the text never leaves your machine.
 
@@ -7,11 +7,11 @@ A Claude Code plugin that reads Claude's answers aloud on your computer, in **Th
 ## Install
 
 ```bash
-claude plugin marketplace add tarasato/local-voice
-claude plugin install local-voice@local-voice
+claude plugin marketplace add tarasato/voice-replies
+claude plugin install voice-replies@voice-replies
 ```
 
-Then, in Claude Code, run `/reload-plugins` and `/local-voice:voice setup`. Setup downloads about 5 GB of model files plus PyTorch (about 21 GB with an AMD card on disk).
+Then, in Claude Code, run `/reload-plugins` and `/voice-replies:voice setup`. Setup downloads about 5 GB of model files plus PyTorch (about 21 GB with an AMD card on disk).
 
 You need `python3`, [uv](https://docs.astral.sh/uv/), a sound player (`pw-play`, `paplay`, `afplay` or `ffplay`) and a GPU with about 7 GB of free memory.
 
@@ -28,10 +28,11 @@ Tested only on Arch Linux with a Radeon RX 9060 XT (ROCm). Setup also has paths 
 
 | Command | |
 |---|---|
-| `/local-voice:voice off` / `on` | mute / unmute |
-| `/local-voice:voice stop` | stop the current speech |
-| `/local-voice:voice voice deep` | change the voice: `baritone` (default), `deep`, or the path of a clip (put what it says in a `.txt` file beside it) |
-| `/local-voice:voice status` | muted or not, loaded or not, the last lines |
+| `/voice-replies:voice off` / `on` | mute / unmute |
+| `/voice-replies:voice stop` | stop the current speech |
+| `/voice-replies:voice voice deep` | change the voice: `baritone` (default), `deep`, or the path of a clip (put what it says in a `.txt` file beside it) |
+| `/voice-replies:voice volume 60` | how loud, 0 to 100 (default 80); from the next sentence on |
+| `/voice-replies:voice status` | muted or not, loaded or not, the last lines |
 
 Only use a clip of someone's voice with their permission.
 
@@ -40,6 +41,6 @@ Only use a clip of someone's voice with their permission.
 - The model takes about 6 GB of GPU memory while loaded and unloads after 10 quiet minutes. The first message after that waits for it to load, which took up to about a minute here.
 - On the test machine a sentence takes about as long to make as to hear.
 - Both included voices were made by the model from a written description. They are not recordings of a person.
-- Files: model and Python environment in `~/.local/share/local-voice` (or `$LOCAL_VOICE_HOME`), settings in `~/.config/local-voice`. Uninstalling the plugin leaves both; delete them by hand.
+- Files: model and Python environment in `~/.local/share/voice-replies` (or `$VOICE_REPLIES_HOME`), settings in `~/.config/voice-replies`. Uninstalling the plugin leaves both; delete them by hand.
 
 Tests: `python3 tests/test_say_text.py`
