@@ -1,8 +1,11 @@
-"""Write numbers as Thai words: the model often skips or misreads digits inside Thai text."""
+"""Write numbers, times and dates as Thai words: the model often skips or misreads digits inside Thai text."""
 import re
 
 DIGITS = "ศูนย์ หนึ่ง สอง สาม สี่ ห้า หก เจ็ด แปด เก้า".split()
 PLACES = ["", "สิบ", "ร้อย", "พัน", "หมื่น", "แสน"]
+MONTHS = "มกราคม กุมภาพันธ์ มีนาคม เมษายน พฤษภาคม มิถุนายน กรกฎาคม สิงหาคม กันยายน ตุลาคม พฤศจิกายน ธันวาคม".split()
+SHORT = dict(zip("ม.ค. ก.พ. มี.ค. เม.ย. พ.ค. มิ.ย. ก.ค. ส.ค. ก.ย. ต.ค. พ.ย. ธ.ค.".split(), MONTHS))
+TIME = r"(?<![\d:.])([01]?\d|2[0-3]):([0-5]\d)(?![\d:])"
 
 
 def each(digits):
@@ -35,14 +38,25 @@ def number(m):
     return "จุด".join(whole(x) for x in [a, *rest])  # a version, such as 0.3.1
 
 
-def clock(m):
-    h, mi = int(m[1]), int(m[2])
-    return " " + whole(str(h)) + "นาฬิกา" + (whole(str(mi)) + "นาที" if mi else "") + " "
+def clock(h, mi):
+    return whole(str(int(h))) + "นาฬิกา" + (whole(str(int(mi))) + "นาที" if int(mi) else "")
+
+
+def date(m):
+    y, mo, d = int(m[1]), int(m[2]), int(m[3])
+    return f"{d} {MONTHS[mo - 1]} {y}" if 1 <= mo <= 12 and 1 <= d <= 31 else m.group()
 
 
 def thai_numbers(s):
-    s = re.sub(r"\b([01]?\d|2[0-3]):([0-5]\d)\b(?!:)", clock, s)
+    for short, full in SHORT.items():
+        s = s.replace(short, full)
+    s = re.sub(r"\b(\d{4})-(\d{1,2})-(\d{1,2})\b", date, s)
+    s = re.sub(TIME + r"\s?[-–—]\s?" + TIME, lambda m: f" {clock(m[1], m[2])} ถึง {clock(m[3], m[4])} ", s)
+    s = re.sub(TIME + r"(?:\s?น\.)?", lambda m: f" {clock(m[1], m[2])} ", s)
     s = re.sub(r"\$\s?(\d[\d,.]*\d|\d)", r"\1 ดอลลาร์", s)
+    s = re.sub(r"฿\s?(\d[\d,.]*\d|\d)", r"\1 บาท", s)
     s = re.sub(r"(?<=\d)\s?[-–—]\s?(?=\d)", " ถึง ", s)
     s = re.sub(r"(?<=\d)\s?[x×]\s?(?=\d)", " คูณ ", s)
+    s = re.sub(r"(?<=\d)x(?![A-Za-z0-9])", " เท่า", s)
+    s = re.sub(r"(?<=\d)/(?=\d)", " ใน ", s)
     return re.sub(r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)*", number, s)
