@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# cvoice on | off | stop | status | voice [name or clip.wav] | say <text> | setup
+set -u
+ROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
+DATA=${LOCAL_VOICE_HOME:-$HOME/.local/share/local-voice}
+CONF=$HOME/.config/local-voice
+LOG=${XDG_RUNTIME_DIR:-$HOME/.cache}/local-voice/log
+mkdir -p "$CONF"
+send() { python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import hook; hook.send(sys.argv[2])' "$ROOT/lib" "$1"; }
+running() { pgrep -f 'lib/speakd\.py' >/dev/null; }
+
+case "${1:-status}" in
+  on) rm -f "$CONF/mute"; echo "voice on" ;;
+  off) touch "$CONF/mute"; send ""; echo "voice off" ;;
+  stop) send ""; echo "stopped" ;;
+  say) shift; send "$*" ;;
+  voice)
+    if [ -n "${2:-}" ]; then
+      if [ -f "$2" ]; then readlink -f "$2" >"$CONF/voice"
+      elif [ -f "$ROOT/voices/$2.wav" ]; then echo "$2" >"$CONF/voice"
+      else echo "no voice called $2"; exit 1; fi
+    fi
+    echo "voice: $(cat "$CONF/voice" 2>/dev/null || echo baritone)   available: $(cd "$ROOT/voices" && ls | sed 's/\.wav$//' | tr '\n' ' ')" ;;
+  setup) exec bash "$ROOT/lib/setup.sh" ;;
+  status)
+    [ -x "$DATA/venv/bin/python" ] && [ -d "$DATA/VoxCPM2" ] || { echo "not set up yet: run cvoice setup"; exit 0; }
+    [ -e "$CONF/mute" ] && echo "voice off" || echo "voice on"
+    running && echo "loaded (GPU memory in use)" || echo "asleep (loads with the next message)"
+    grep -E '^(ready|line|failed)|Error' "$LOG" 2>/dev/null | tail -3 ;;
+  *) sed -n 2p "$0"; exit 1 ;;
+esac

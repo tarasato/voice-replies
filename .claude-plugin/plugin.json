@@ -1,0 +1,16 @@
+{
+  "name": "local-voice",
+  "version": "0.1.0",
+  "description": "Reads Claude's answers (terminal and Telegram) aloud on this computer, in Thai, English and Russian, with a local model",
+  "repository": "https://github.com/tarasato/local-voice",
+  "keywords": [
+    "tts",
+    "voice",
+    "thai",
+    "russian",
+    "telegram"
+  ],
+  "author": {
+    "name": "tarasato"
+  }
+}
