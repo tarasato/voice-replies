@@ -14,7 +14,8 @@ try:
 except OSError:
     sys.exit(0)  # one is running
 
-turn, last, player, heard = 0, time.time(), None, ("", 0.0)  # turn: number of the newest message; older ones stop
+last, player, playing, heard = time.time(), None, "", ("", 0.0)
+turns = {}  # session: number of its newest message. A new message replaces that session's old one; other sessions wait
 todo, wavs = queue.Queue(), queue.Queue(maxsize=4)
 
 
@@ -26,12 +27,27 @@ def play_command(path):
     sys.exit("no audio player found (pw-play, paplay, afplay or ffplay)")
 
 
-def stop():
-    global turn
-    turn += 1
+def stop(who):
+    """Drop what this session was saying; an empty name means every session."""
+    for k in [who] if who else list(turns):
+        turns[k] = turns.get(k, 0) + 1
     p = player
-    if p and p.poll() is None:
+    if p and p.poll() is None and who in ("", playing):
         p.terminate()
+
+
+def introduce(name, lines):
+    """Say the project's name first when it is not the one that spoke last."""
+    try:
+        before = open(RUN + "/speaker").read()
+    except OSError:
+        before = name
+    if name and lines:
+        with open(RUN + "/speaker", "w") as f:
+            f.write(name)
+        if name != before:
+            lines[0] = name + ", " + lines[0]
+    return lines
 
 
 def listen(srv):
@@ -48,19 +64,21 @@ def listen(srv):
         if m.get("text") and m["text"] == heard[0] and last - heard[1] < 15:
             continue  # the same message through two hooks
         heard = (m.get("text"), last)
-        stop()
+        who = m.get("session") or ""
+        stop(who)
         if m.get("text") and not os.path.exists(MUTE):
-            for line in spoken(m["text"]):
-                todo.put((turn, line))
+            for line in introduce(m.get("name") or "", spoken(m["text"])):
+                todo.put((who, turns.setdefault(who, 0), line))
 
 
 def play():
-    global player, last
+    global player, playing, last
     while True:
-        t, path = wavs.get()
-        if t == turn:
+        who, t, path = wavs.get()
+        if t == turns[who]:
+            playing = who
             player = subprocess.Popen(play_command(path))
-            if t != turn:
+            if t != turns[who]:
                 player.terminate()
             player.wait()
             last = time.time()
@@ -109,19 +127,19 @@ print("ready", flush=True)
 n = 0
 while True:
     try:
-        t, line = todo.get(timeout=30)
+        who, t, line = todo.get(timeout=30)
     except queue.Empty:
         if time.time() - last > IDLE:
             os.unlink(SOCK)
             os._exit(0)
         continue
-    if t != turn:
+    if t != turns[who]:
         continue
     s = time.time()
     try:
         w = make(line)
         v = voiced(w)
-        if v < 0.65 and t == turn:  # some lines come out whispered: try once more, keep the fuller one
+        if v < 0.65 and t == turns[who]:  # some lines come out whispered: try once more, keep the fuller one
             w2 = make(line)
             v2 = voiced(w2)
             if v2 > v:
@@ -136,4 +154,4 @@ while True:
     print("line %d chars, %.1f s of sound in %.1f s, voiced %.0f%%" % (len(line), len(w) / rate, time.time() - s, v * 100), flush=True)
     if torch.cuda.is_available():
         torch.cuda.empty_cache()  # give spare GPU memory back to the desktop
-    wavs.put((t, path))
+    wavs.put((who, t, path))

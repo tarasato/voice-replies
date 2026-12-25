@@ -1,12 +1,12 @@
 """Claude Code hook: PostToolUse of the Telegram reply tool, and Stop. Hands the text to speakd.py and
 returns at once. A turn that already spoke through Telegram is not read again from the terminal, and
 turns started by background notifications (not by the owner) are not read either."""
-import json, os, shutil, socket, subprocess, sys, time
+import json, os, re, shutil, socket, subprocess, sys, time
 
 from paths import *
 
 
-def send(text):
+def send(text, session="", name=""):
     if text and (os.path.exists(MUTE) or not os.path.exists(PYTHON)):  # muted, or not set up yet
         return
     os.makedirs(RUN, mode=0o700, exist_ok=True)
@@ -16,7 +16,7 @@ def send(text):
             with socket.socket(socket.AF_UNIX) as s:
                 s.settimeout(2)
                 s.connect(SOCK)
-                s.sendall(json.dumps({"text": text}).encode())
+                s.sendall(json.dumps({"text": text, "session": session, "name": name}).encode())
             return
         except OSError:
             if not text:
@@ -56,17 +56,19 @@ def main():
     d = json.load(sys.stdin)
     if d.get("agent_id"):
         return  # a sub-agent
+    folder = os.path.basename(os.environ.get("CLAUDE_PROJECT_DIR") or d.get("cwd") or "")
+    who = str(d.get("session_id", "")), re.sub(r"[-_ ]+", " ", re.sub(r"[-_ ]workspace$", "", folder))
     mark = os.path.join(RUN, "told-" + "".join(c for c in str(d.get("session_id", "")) if c.isalnum() or c == "-"))
     if d.get("hook_event_name") == "PostToolUse":
         text = (d.get("tool_input") or {}).get("text", "")
         os.makedirs(RUN, mode=0o700, exist_ok=True)
         open(mark, "w").close()
-        send(text)
+        send(text, *who)
     elif d.get("hook_event_name") == "Stop":
         if os.path.exists(mark):
             os.unlink(mark)
         elif by_owner(d.get("transcript_path", "")):
-            send(d.get("last_assistant_message") or "")
+            send(d.get("last_assistant_message") or "", *who)
 
 
 if __name__ == "__main__":
