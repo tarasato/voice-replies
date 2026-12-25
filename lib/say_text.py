@@ -1,7 +1,7 @@
 """Turn a chat message (Thai / English / Russian, markdown) into short lines worth hearing."""
 import re
 
-HEAD, ASK = 230, 170  # characters read from the start / from the questions
+HEAD, ASK = 230, 300  # characters read from the start / from the questions
 SKIP = re.compile(r"^\s*(🤖|📝|\||```|https?://|Sources?:|แหล่งข้อมูล)")
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\uFE0F\u200D\u2300-\u23FF\u2139]")
 
@@ -37,11 +37,17 @@ def spoken(text):
             continue
         if raw.lstrip().startswith("❓"):
             if used_q < ASK:
-                ask.append(cut(line, ASK - used_q)); used_q += len(line)
+                ask.append(cut(line, max(ASK - used_q, 60))); used_q += len(line)
         elif used < HEAD:
-            head.append(cut(line, max(HEAD - used, 25))); used += len(line)
+            head.append(cut(line, max(HEAD - used, 40))); used += len(line)
+    lines = []
+    for line in head + ask:  # a word or two alone comes out whispered: read it with the next line
+        if lines and len(lines[-1]) < 15:
+            lines[-1] += ", " + line
+        else:
+            lines.append(line)
     out = []
-    for line in head + ask:  # pieces of about 110 characters: the first sound comes sooner
+    for line in lines:  # pieces of about 110 characters: the first sound comes sooner
         while len(line) > 130:
             piece = cut(line, 110); out.append(piece); line = line[len(piece):].strip()
         if line:
