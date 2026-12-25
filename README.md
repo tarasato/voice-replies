@@ -22,7 +22,7 @@ Tested only on Arch Linux with a Radeon RX 9060 XT (ROCm). Setup also has paths 
 - The answer at the end of a turn. If Claude replied through the [Telegram plugin](https://github.com/anthropics/claude-plugins-official) in that turn, it reads the Telegram message instead, so nothing is heard twice.
 - Only the beginning (about 230 characters) and lines that start with ❓. It skips code, tables, links, paths, commit ids, and lines that start with 🤖 or 📝.
 - Not sub-agents, and not turns started by a background notification.
-- A new message stops the one being read.
+- A new message stops the one being read, but only from the same session. Messages from other sessions wait their turn, and the project's name is said first when the speaker changes.
 
 ## Commands
 
