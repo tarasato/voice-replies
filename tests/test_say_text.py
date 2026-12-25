@@ -24,6 +24,13 @@ class Spoken(unittest.TestCase):
         self.assertEqual(spoken("แก้แล้ว\n• ข้อแรก\n2. พิมพ์ /reload-plugins"), ["แก้แล้ว ข้อแรก สอง, พิมพ์ reload plugins"])
 
 
+class Compiles(unittest.TestCase):
+    def test_every_file(self):
+        import glob, py_compile
+        for f in glob.glob(os.path.join(os.path.dirname(__file__), "..", "lib", "*.py")):
+            py_compile.compile(f, doraise=True)
+
+
 class Numbers(unittest.TestCase):
     def test_words(self):
         for given, want in {"0": "ศูนย์", "10": "สิบ", "11": "สิบเอ็ด", "21": "ยี่สิบเอ็ด", "101": "หนึ่งร้อยเอ็ด", "300": "สามร้อย", "2026": "สองพันยี่สิบหก",

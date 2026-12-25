@@ -167,7 +167,7 @@ while True:
         w = make(line)
         v, spent = voiced(w), time.time() - s
         # Some lines come out whispered: try once more and keep the fuller one, if that leaves no hole in the speech.
-        if v < 0.65 and t == turns[who] and (i <= 1 or until - time.time() > spent * 1.5)  # nothing plays before the second line is ready:
+        if v < 0.65 and t == turns[who] and (i <= 1 or until - time.time() > spent * 1.5):  # nothing plays before the second line is ready
             w2 = make(line)
             v2 = voiced(w2)
             if v2 > v:
