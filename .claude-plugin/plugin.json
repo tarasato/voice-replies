@@ -1,8 +1,8 @@
 {
-  "name": "local-voice",
-  "version": "0.1.2",
+  "name": "voice-replies",
+  "version": "0.2.0",
   "description": "Reads Claude's answers (terminal and Telegram) aloud on this computer, in Thai, English and Russian, with a local model",
-  "repository": "https://github.com/tarasato/local-voice",
+  "repository": "https://github.com/tarasato/voice-replies",
   "keywords": [
     "tts",
     "voice",

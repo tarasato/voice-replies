@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Makes the Python environment and downloads the model (about 5 GB, plus PyTorch). Safe to run again.
 set -euo pipefail
-DATA=${LOCAL_VOICE_HOME:-$HOME/.local/share/local-voice}
+DATA=${VOICE_REPLIES_HOME:-$HOME/.local/share/voice-replies}
 command -v uv >/dev/null || { echo "uv is needed: https://docs.astral.sh/uv/getting-started/installation/"; exit 1; }
 mkdir -p "$DATA"
 PY=$DATA/venv/bin/python

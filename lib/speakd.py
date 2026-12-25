@@ -6,7 +6,7 @@ from paths import *
 from say_text import spoken
 
 os.environ["HF_HUB_OFFLINE"] = "1"
-IDLE, STEPS, VOLUME = 10 * 60, 6, 0.8  # seconds, quality steps, loudness 0-1
+IDLE, STEPS = 10 * 60, 6  # seconds, quality steps
 os.makedirs(RUN, mode=0o700, exist_ok=True)
 lock = open(RUN + "/lock", "w")
 try:
@@ -19,7 +19,8 @@ todo, wavs = queue.Queue(), queue.Queue(maxsize=4)
 
 
 def play_command(path):
-    for cmd in (["pw-play", "--volume", str(VOLUME)], ["paplay", "--volume", str(int(65536 * VOLUME))], ["afplay", "-v", str(VOLUME)], ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet"]):
+    v = volume()
+    for cmd in (["pw-play", "--volume", str(v)], ["paplay", "--volume", str(int(65536 * v))], ["afplay", "-v", str(v)], ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet", "-volume", str(int(100 * v))]):
         if shutil.which(cmd[0]):
             return cmd + [path]
     sys.exit("no audio player found (pw-play, paplay, afplay or ffplay)")

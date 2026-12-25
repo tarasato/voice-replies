@@ -1,12 +1,12 @@
 {
-  "name": "local-voice",
+  "name": "voice-replies",
   "description": "Hear Claude's answers on your own speaker",
   "owner": {
     "name": "tarasato"
   },
   "plugins": [
     {
-      "name": "local-voice",
+      "name": "voice-replies",
       "source": "./",
       "description": "Reads Claude's answers aloud with a local model (Thai, English, Russian)"
     }
