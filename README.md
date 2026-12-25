@@ -44,3 +44,7 @@ Only use a clip of someone's voice with their permission.
 - Files: model and Python environment in `~/.local/share/voice-replies` (or `$VOICE_REPLIES_HOME`), settings in `~/.config/voice-replies`. Uninstalling the plugin leaves both; delete them by hand.
 
 Tests: `python3 tests/test_say_text.py`
+
+## License
+
+MIT, see [LICENSE](LICENSE). The model is downloaded separately and has its own license (Apache-2.0).
