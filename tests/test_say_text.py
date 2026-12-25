@@ -18,5 +18,12 @@ class Spoken(unittest.TestCase):
         self.assertEqual(out[-1], "Shall I go on?")
         self.assertLess(sum(map(len, out)), 450)
 
+    def test_every_question_is_heard(self):
+        out = spoken("❓ " + "one " * 50 + "\n❓ " + "two " * 28 + "\n❓ May I add a license?")
+        self.assertEqual(out[-1], "May I add a license?")
+
+    def test_short_heading_joins_the_next_line(self):
+        self.assertEqual(spoken("เสียง\n• สูงขึ้นจากเดิมเล็กน้อยครับ"), ["เสียง, สูงขึ้นจากเดิมเล็กน้อยครับ"])
+
 
 unittest.main()
