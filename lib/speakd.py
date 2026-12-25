@@ -7,6 +7,9 @@ from say_text import kind, spoken
 
 os.environ["HF_HUB_OFFLINE"] = "1"
 IDLE, STEPS = 10 * 60, 6  # seconds, quality steps
+# For tests: a folder that gets a copy of every line (sound and text) / wait as long as the sound instead of playing it.
+KEEP, DRY = os.environ.get("VOICE_REPLIES_KEEP"), os.environ.get("VOICE_REPLIES_DRY")
+KEEP_FOR = os.environ.get("VOICE_REPLIES_KEEP_FOR")  # only these sessions, with commas between
 os.makedirs(RUN, mode=0o700, exist_ok=True)
 lock = open(RUN + "/lock", "w")
 try:
@@ -72,7 +75,7 @@ def listen(srv):
         if m.get("text") and not os.path.exists(MUTE):
             lines = introduce(m.get("name") or "", spoken(m["text"]))
             for i, line in enumerate(lines):
-                todo.put((who, turns.setdefault(who, 0), i, len(lines), line))
+                todo.put((who, turns.setdefault(who, 0), i, len(lines), sum(map(len, lines)), line))
 
 
 def play():
@@ -84,7 +87,7 @@ def play():
             playing = who
             if i and ended:
                 print("gap %.1f s" % (time.time() - ended), flush=True)
-            player = subprocess.Popen(play_command(path))
+            player = subprocess.Popen(["sleep", str(sf.info(path).duration)] if DRY else play_command(path))
             if t != turns[who]:
                 player.terminate()
             player.wait()
@@ -112,7 +115,7 @@ rate = model.tts_model.sample_rate
 
 
 def voiced(w):
-    """How fully voiced the loud part is, 0-1. A whispered line, or a whispered word inside it, scores low."""
+    """The share of the loud part that has a pitch (0-1: a whispered line is low), and the longest loud stretch without one, in seconds."""
     y = librosa.resample(w.astype(np.float32), orig_sr=rate, target_sr=16000)
     _, has, _ = librosa.pyin(y, fmin=50, fmax=350, sr=16000)
     r = librosa.feature.rms(y=y, hop_length=512)[0]
@@ -122,8 +125,7 @@ def voiced(w):
     for whisper in loud & ~has[:k]:
         run = run + 1 if whisper else 0
         longest = max(longest, run)
-    seconds = longest * 512 / 16000
-    return max(float((has[:k] & loud).sum() / max(loud.sum(), 1)) - max(seconds - 0.3, 0), 0.0)
+    return float((has[:k] & loud).sum() / max(loud.sum(), 1)), longest * 512 / 16000
 
 
 def tidy(w):
@@ -151,10 +153,10 @@ def make(line):
 
 
 print("ready", flush=True)
-n, held = 0, []
+n, held, flowing = 0, [], False  # held: lines made but not yet given to the player; flowing: this message has started to play
 while True:
     try:
-        who, t, i, count, line = todo.get(timeout=30)
+        who, t, i, count, chars, line = todo.get(timeout=30)
     except queue.Empty:
         if time.time() - last > IDLE:
             os.unlink(SOCK)
@@ -162,32 +164,44 @@ while True:
         continue
     if t != turns[who]:
         continue
-    s = time.time()
+    if i == 0:
+        for _, item in held:  # a message that was replaced before it started to play
+            if os.path.exists(item[3]):
+                os.unlink(item[3])
+        held, flowing = [], False
+    s, w = time.time(), None
     try:
         w = make(line)
-        v, spent = voiced(w), time.time() - s
-        # Some lines come out whispered: try once more and keep the fuller one, if that leaves no hole in the speech.
-        if v < 0.65 and t == turns[who] and (i <= 1 or until - time.time() > spent * 1.5):  # nothing plays before the second line is ready
+        v, rough = voiced(w)
+        spent = time.time() - s
+        # Some lines come out whispered or rough. Make such a line once more and keep the better one, when that leaves no
+        # hole in the speech: before the message starts to play, and after that only a clear whisper with enough sound waiting.
+        if t == turns[who] and ((v < 0.65 or rough > 0.6) if not flowing else (v < 0.5 and until - time.time() > spent * 2)):
             w2 = make(line)
-            v2 = voiced(w2)
-            if v2 > v:
-                w, v = w2, v2
+            v2, rough2 = voiced(w2)
+            if v2 - max(rough2 - 0.3, 0) > v - max(rough - 0.3, 0):
+                w, v, rough = w2, v2, rough2
     except Exception as e:
         print("failed", type(e).__name__, e, flush=True)
-        continue
-    w = tidy(w)
-    w = w * min(0.1 / max(float(np.sqrt(np.mean(w**2))), 1e-4), 0.95 / max(float(np.abs(w).max()), 1e-4))  # even loudness
-    n += 1
-    path = f"{RUN}/{n}.wav"
-    sf.write(path, np.concatenate([w, np.zeros(int(rate * 0.08), dtype=w.dtype)]), rate)
-    print("line %d chars, %.1f s of sound in %.1f s, voiced %.0f%%" % (len(line), len(w) / rate, time.time() - s, v * 100), flush=True)
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()  # give spare GPU memory back to the desktop
-    if i == 0:
-        held = []
-    held.append((len(w) / rate + 0.08, (who, t, i, path)))
-    if i or count == 1:  # the first line waits for the second, so the speech does not stop between them
+    if w is not None:
+        w = tidy(w)
+        w = w * min(0.1 / max(float(np.sqrt(np.mean(w**2))), 1e-4), 0.95 / max(float(np.abs(w).max()), 1e-4))  # even loudness
+        n += 1
+        path = f"{RUN}/{n}.wav"
+        sf.write(path, np.concatenate([w, np.zeros(int(rate * 0.08), dtype=w.dtype)]), rate)
+        if KEEP and (not KEEP_FOR or who in KEEP_FOR.split(",")):
+            shutil.copy(path, f"{KEEP}/{n:03d}.wav")
+            with open(f"{KEEP}/{n:03d}.txt", "w", encoding="utf-8") as f:
+                f.write(line)
+        print("line %d chars, %.1f s of sound in %.1f s, voiced %.0f%%, rough %.1f s" % (len(line), len(w) / rate, time.time() - s, v * 100, rough), flush=True)
+        if torch.cuda.is_available():
+            torch.cuda.empty_cache()  # give spare GPU memory back to the desktop
+        held.append((len(w) / rate + 0.08, (who, t, i, path)))
+    # Start to play when enough is ready that the speech will not catch up with the making of it:
+    # two lines, and for a long message a tenth of its length (at about 0.07 seconds a character).
+    enough = len(held) > 1 and sum(seconds for seconds, _ in held) >= min(20.0, chars * 0.007)
+    if held and (flowing or enough or i == count - 1):
         for seconds, item in held:
             until = max(until, time.time()) + seconds
             wavs.put(item)
-        held = []
+        held, flowing = [], True

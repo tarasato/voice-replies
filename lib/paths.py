@@ -3,7 +3,7 @@ import os
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HOME = os.environ.get("VOICE_REPLIES_HOME") or os.path.expanduser("~/.local/share/voice-replies")  # venv + model
 CONF = os.path.expanduser("~/.config/voice-replies")  # mute, voice, volume
-RUN = os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache"), "voice-replies")
+RUN = os.environ.get("VOICE_REPLIES_RUN") or os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache"), "voice-replies")
 PYTHON, MODEL = HOME + "/venv/bin/python", HOME + "/VoxCPM2"
 MUTE, SOCK, LOG = CONF + "/mute", RUN + "/sock", RUN + "/log"
 
