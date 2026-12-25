@@ -1,6 +1,6 @@
 {
   "name": "voice-replies",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Reads Claude's answers (terminal and Telegram) aloud on this computer, in Thai, English and Russian, with a local model",
   "repository": "https://github.com/tarasato/voice-replies",
   "keywords": [
@@ -12,5 +12,6 @@
   ],
   "author": {
     "name": "tarasato"
-  }
+  },
+  "license": "MIT"
 }
