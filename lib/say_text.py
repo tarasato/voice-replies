@@ -1,7 +1,7 @@
 """Turn a chat message (Thai / English / Russian, markdown) into short lines worth hearing."""
 import re
 
-HEAD, ASK = 230, 300  # characters read from the start / from the questions
+HEAD, ASK, QUESTIONS = 230, 150, 5  # characters from the start / from each question; most questions
 SKIP = re.compile(r"^\s*(🤖|📝|\||```|https?://|Sources?:|แหล่งข้อมูล)")
 EMOJI = re.compile("[\U0001F000-\U0001FAFF\u2600-\u27BF\u2B00-\u2BFF\u2190-\u21FF\uFE0F\u200D\u2300-\u23FF\u2139]")
 
@@ -28,7 +28,7 @@ def cut(line, n):
 
 def spoken(text):
     text = re.sub(r"```.*?(```|$)", "\n", text, flags=re.S)
-    head, ask, used, used_q = [], [], 0, 0
+    head, ask, used = [], [], 0
     for raw in text.splitlines():
         if SKIP.match(raw):
             continue
@@ -36,8 +36,8 @@ def spoken(text):
         if not line:
             continue
         if raw.lstrip().startswith("❓"):
-            if used_q < ASK:
-                ask.append(cut(line, max(ASK - used_q, 60))); used_q += len(line)
+            if len(ask) < QUESTIONS:
+                ask.append(cut(line, ASK))
         elif used < HEAD:
             head.append(cut(line, max(HEAD - used, 40))); used += len(line)
     lines = []
