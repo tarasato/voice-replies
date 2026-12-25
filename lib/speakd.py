@@ -15,6 +15,7 @@ except OSError:
     sys.exit(0)  # one is running
 
 last, player, playing, heard = time.time(), None, "", ("", 0.0)
+until = 0.0  # when the sound already handed to the player ends
 turns = {}  # session: number of its newest message. A new message replaces that session's old one; other sessions wait
 todo, wavs = queue.Queue(), queue.Queue(maxsize=4)
 
@@ -29,11 +30,13 @@ def play_command(path):
 
 def stop(who):
     """Drop what this session was saying; an empty name means every session."""
+    global until
     for k in [who] if who else list(turns):
         turns[k] = turns.get(k, 0) + 1
     p = player
     if p and p.poll() is None and who in ("", playing):
         p.terminate()
+        until = 0.0
 
 
 def introduce(name, lines):
@@ -67,21 +70,25 @@ def listen(srv):
         who = m.get("session") or ""
         stop(who)
         if m.get("text") and not os.path.exists(MUTE):
-            for line in introduce(m.get("name") or "", spoken(m["text"])):
-                todo.put((who, turns.setdefault(who, 0), line))
+            lines = introduce(m.get("name") or "", spoken(m["text"]))
+            for i, line in enumerate(lines):
+                todo.put((who, turns.setdefault(who, 0), i, len(lines), line))
 
 
 def play():
     global player, playing, last
+    ended = 0.0
     while True:
-        who, t, path = wavs.get()
+        who, t, i, path = wavs.get()
         if t == turns[who]:
             playing = who
+            if i and ended:
+                print("gap %.1f s" % (time.time() - ended), flush=True)
             player = subprocess.Popen(play_command(path))
             if t != turns[who]:
                 player.terminate()
             player.wait()
-            last = time.time()
+            last = ended = time.time()
         os.unlink(path)
 
 
@@ -114,6 +121,18 @@ def voiced(w):
     return float((has[:k] & loud).sum() / max(loud.sum(), 1))
 
 
+def tidy(w):
+    """Cut the silence the model puts around a line (up to a second) and shorten long pauses inside it."""
+    parts = librosa.effects.split(w, top_db=35, frame_length=2048, hop_length=512)
+    edge, pause = int(rate * 0.04), int(rate * 0.28)
+    out = []
+    for n, (a, b) in enumerate(parts):
+        if n:
+            out.append(w[parts[n - 1][1]:a][:pause])
+        out.append(w[a:b])
+    return np.concatenate([w[max(parts[0][0] - edge, 0):parts[0][0]], *out, w[parts[-1][1]:][:edge]]) if len(parts) else w
+
+
 def make(line):
     clip = voice_file()
     k = {"reference_wav_path": clip}
@@ -124,10 +143,10 @@ def make(line):
 
 
 print("ready", flush=True)
-n = 0
+n, held = 0, []
 while True:
     try:
-        who, t, line = todo.get(timeout=30)
+        who, t, i, count, line = todo.get(timeout=30)
     except queue.Empty:
         if time.time() - last > IDLE:
             os.unlink(SOCK)
@@ -138,8 +157,9 @@ while True:
     s = time.time()
     try:
         w = make(line)
-        v = voiced(w)
-        if v < 0.65 and t == turns[who]:  # some lines come out whispered: try once more, keep the fuller one
+        v, spent = voiced(w), time.time() - s
+        # Some lines come out whispered: try once more and keep the fuller one, if that leaves no hole in the speech.
+        if v < 0.65 and t == turns[who] and (i == 0 or until - time.time() > spent * 1.5):
             w2 = make(line)
             v2 = voiced(w2)
             if v2 > v:
@@ -147,11 +167,19 @@ while True:
     except Exception as e:
         print("failed", type(e).__name__, e, flush=True)
         continue
+    w = tidy(w)
     w = w * min(0.1 / max(float(np.sqrt(np.mean(w**2))), 1e-4), 0.95 / max(float(np.abs(w).max()), 1e-4))  # even loudness
     n += 1
     path = f"{RUN}/{n}.wav"
-    sf.write(path, np.concatenate([w, np.zeros(int(rate * 0.25), dtype=w.dtype)]), rate)
+    sf.write(path, np.concatenate([w, np.zeros(int(rate * 0.2), dtype=w.dtype)]), rate)
     print("line %d chars, %.1f s of sound in %.1f s, voiced %.0f%%" % (len(line), len(w) / rate, time.time() - s, v * 100), flush=True)
     if torch.cuda.is_available():
         torch.cuda.empty_cache()  # give spare GPU memory back to the desktop
-    wavs.put((who, t, path))
+    if i == 0:
+        held = []
+    held.append((len(w) / rate + 0.2, (who, t, i, path)))
+    if i or count == 1:  # the first line waits for the second, so the speech does not stop between them
+        for seconds, item in held:
+            until = max(until, time.time()) + seconds
+            wavs.put(item)
+        held = []
