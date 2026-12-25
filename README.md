@@ -20,7 +20,7 @@ Tested only on Arch Linux with a Radeon RX 9060 XT (ROCm). Setup also has paths 
 ## What it reads
 
 - The answer at the end of a turn. If Claude replied through the [Telegram plugin](https://github.com/anthropics/claude-plugins-official) in that turn, it reads the Telegram message instead, so nothing is heard twice.
-- Only the beginning (about 230 characters) and lines that start with ❓. It skips code, tables, links, paths, commit ids, and lines that start with 🤖 or 📝.
+- The whole message (up to 4,000 characters). It skips code, tables, links, paths, commit ids, and lines that start with 🤖 or 📝. In Thai text, numbers are read as Thai words.
 - Not sub-agents, and not turns started by a background notification.
 - A new message stops the one being read, but only from the same session. Messages from other sessions wait their turn, and the project's name is said first when the speaker changes.
 
@@ -30,7 +30,7 @@ Tested only on Arch Linux with a Radeon RX 9060 XT (ROCm). Setup also has paths 
 |---|---|
 | `/voice-replies:voice off` / `on` | mute / unmute |
 | `/voice-replies:voice stop` | stop the current speech |
-| `/voice-replies:voice voice deep` | change the voice: `baritone` (default), `deep`, or the path of a clip (put what it says in a `.txt` file beside it) |
+| `/voice-replies:voice voice deep` | change the voice: `baritone` (default), `deep`, or the path of a clip (put what it says in a `.txt` file beside it, and the same voice speaking English in `.en.wav` and `.en.txt` if you have it) |
 | `/voice-replies:voice volume 60` | how loud, 0 to 100 (default 80); from the next sentence on |
 | `/voice-replies:voice status` | muted or not, loaded or not, the last lines |
 

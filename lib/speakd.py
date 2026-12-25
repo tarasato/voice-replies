@@ -3,7 +3,7 @@ Started by hook.py when there is something to say; ends after IDLE seconds and f
 import fcntl, json, os, queue, shutil, socket, subprocess, sys, threading, time
 
 from paths import *
-from say_text import spoken
+from say_text import kind, spoken
 
 os.environ["HF_HUB_OFFLINE"] = "1"
 IDLE, STEPS = 10 * 60, 6  # seconds, quality steps
@@ -112,13 +112,18 @@ rate = model.tts_model.sample_rate
 
 
 def voiced(w):
-    """Share of the loud part that has a pitch, 0-1. A whispered or breathy line scores low."""
+    """How fully voiced the loud part is, 0-1. A whispered line, or a whispered word inside it, scores low."""
     y = librosa.resample(w.astype(np.float32), orig_sr=rate, target_sr=16000)
     _, has, _ = librosa.pyin(y, fmin=50, fmax=350, sr=16000)
     r = librosa.feature.rms(y=y, hop_length=512)[0]
     k = min(len(r), len(has))
     loud = r[:k] > r.max() * 0.1
-    return float((has[:k] & loud).sum() / max(loud.sum(), 1))
+    longest = run = 0
+    for whisper in loud & ~has[:k]:
+        run = run + 1 if whisper else 0
+        longest = max(longest, run)
+    seconds = longest * 512 / 16000
+    return max(float((has[:k] & loud).sum() / max(loud.sum(), 1)) - max(seconds - 0.3, 0), 0.0)
 
 
 def tidy(w):
@@ -135,6 +140,9 @@ def tidy(w):
 
 def make(line):
     clip = voice_file()
+    english = os.path.splitext(clip)[0] + ".en.wav"  # the same voice speaking English
+    if kind(line) == "en" and os.path.exists(english):
+        clip = english
     k = {"reference_wav_path": clip}
     said = os.path.splitext(clip)[0] + ".txt"  # what the clip says, if known: keeps the voice steadier
     if os.path.exists(said):
@@ -159,7 +167,7 @@ while True:
         w = make(line)
         v, spent = voiced(w), time.time() - s
         # Some lines come out whispered: try once more and keep the fuller one, if that leaves no hole in the speech.
-        if v < 0.65 and t == turns[who] and (i == 0 or until - time.time() > spent * 1.5):
+        if v < 0.65 and t == turns[who] and (i <= 1 or until - time.time() > spent * 1.5)  # nothing plays before the second line is ready:
             w2 = make(line)
             v2 = voiced(w2)
             if v2 > v:
@@ -171,13 +179,13 @@ while True:
     w = w * min(0.1 / max(float(np.sqrt(np.mean(w**2))), 1e-4), 0.95 / max(float(np.abs(w).max()), 1e-4))  # even loudness
     n += 1
     path = f"{RUN}/{n}.wav"
-    sf.write(path, np.concatenate([w, np.zeros(int(rate * 0.2), dtype=w.dtype)]), rate)
+    sf.write(path, np.concatenate([w, np.zeros(int(rate * 0.08), dtype=w.dtype)]), rate)
     print("line %d chars, %.1f s of sound in %.1f s, voiced %.0f%%" % (len(line), len(w) / rate, time.time() - s, v * 100), flush=True)
     if torch.cuda.is_available():
         torch.cuda.empty_cache()  # give spare GPU memory back to the desktop
     if i == 0:
         held = []
-    held.append((len(w) / rate + 0.2, (who, t, i, path)))
+    held.append((len(w) / rate + 0.08, (who, t, i, path)))
     if i or count == 1:  # the first line waits for the second, so the speech does not stop between them
         for seconds, item in held:
             until = max(until, time.time()) + seconds
