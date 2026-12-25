@@ -20,7 +20,7 @@ case "${1:-status}" in
       elif [ -f "$ROOT/voices/$2.wav" ]; then echo "$2" >"$CONF/voice"
       else echo "no voice called $2"; exit 1; fi
     fi
-    echo "voice: $(cat "$CONF/voice" 2>/dev/null || echo baritone)   available: $(cd "$ROOT/voices" && ls | sed 's/\.wav$//' | tr '\n' ' ')" ;;
+    echo "voice: $(cat "$CONF/voice" 2>/dev/null || echo baritone)   available: $(cd "$ROOT/voices" && ls ./*.wav | grep -v '\.en\.wav' | sed 's/^\.\///' | sed 's/\.wav$//' | tr '\n' ' ')" ;;
   volume)
     if [ -n "${2:-}" ]; then
       [[ "$2" =~ ^[0-9]{1,3}$ ]] && [ "$((10#$2))" -le 100 ] || { echo "volume is a number from 0 to 100"; exit 1; }
