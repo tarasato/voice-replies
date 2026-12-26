@@ -1,0 +1,11 @@
+# For Hermes Agent. Claude Code reads .claude-plugin/plugin.json, Codex reads plugin.json.
+manifest_version: 2
+name: voice-replies
+version: 0.5.0
+description: "Reads your agent's answers aloud on this computer, in Thai, English and Russian, with a local model"
+author: tarasato
+license: MIT
+homepage: https://github.com/tarasato/voice-replies
+tags: [tts, voice, thai, russian]
+requires_hermes: ">=0.23.1"
+provides_hooks: [post_llm_call]

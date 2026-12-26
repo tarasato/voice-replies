@@ -1,6 +1,7 @@
-"""Claude Code hook: PostToolUse of the Telegram reply tool, and Stop. Hands the text to speakd.py and
-returns at once. A turn that already spoke through Telegram is not read again from the terminal, and
-turns started by background notifications (not by the owner) are not read either."""
+"""The hook of Claude Code (PostToolUse of the Telegram reply tool, and Stop) and of Codex (Stop); the plugin
+for Hermes starts it too. Hands the text to speakd.py and returns at once. A turn that already spoke through
+Telegram is not read again from the terminal, and turns started by background notifications (not by the
+owner) are not read either."""
 import json, os, re, shutil, socket, subprocess, sys, time
 
 from paths import *
@@ -75,4 +76,4 @@ if __name__ == "__main__":
     try:
         main()
     except Exception:
-        pass  # never get in Claude's way
+        pass  # never get in the agent's way

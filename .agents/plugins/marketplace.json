@@ -1,0 +1,12 @@
+{
+  "name": "voice-replies",
+  "interface": { "displayName": "Voice Replies" },
+  "plugins": [
+    {
+      "name": "voice-replies",
+      "source": { "source": "local", "path": "./" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

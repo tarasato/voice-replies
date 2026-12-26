@@ -1,6 +1,8 @@
 import os
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if not os.environ.get("XDG_RUNTIME_DIR") and hasattr(os, "getuid") and os.path.isdir(f"/run/user/{os.getuid()}"):
+    os.environ["XDG_RUNTIME_DIR"] = f"/run/user/{os.getuid()}"  # started outside the desktop session: still the same speaker, and the player needs it
 HOME = os.environ.get("VOICE_REPLIES_HOME") or os.path.expanduser("~/.local/share/voice-replies")  # venv + model
 CONF = os.path.expanduser("~/.config/voice-replies")  # mute, voice, volume
 RUN = os.environ.get("VOICE_REPLIES_RUN") or os.path.join(os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache"), "voice-replies")

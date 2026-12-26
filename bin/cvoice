@@ -4,32 +4,35 @@ set -u
 ROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 DATA=${VOICE_REPLIES_HOME:-$HOME/.local/share/voice-replies}
 CONF=$HOME/.config/voice-replies
-LOG=${XDG_RUNTIME_DIR:-$HOME/.cache}/voice-replies/log
-mkdir -p "$CONF"
+LOG=$(cd "$ROOT/lib" && python3 -c 'import paths; print(paths.LOG)')
+tilde='~'; HERE=${ROOT/#$HOME/$tilde}/bin/cvoice
+mkdir -p "$CONF" 2>/dev/null
+failed() { echo "nothing changed: $CONF cannot be written. In a sandbox? Run this outside of it."; exit 1; }
+save() { { echo "$2" >"$CONF/$1"; } 2>/dev/null || failed; }
 send() { python3 -c 'import sys; sys.path.insert(0, sys.argv[1]); import hook; hook.send(sys.argv[2])' "$ROOT/lib" "$1"; }
 running() { pgrep -f 'lib/speakd\.py' >/dev/null; }
 
 case "${1:-status}" in
-  on) rm -f "$CONF/mute"; echo "voice on" ;;
-  off) touch "$CONF/mute"; send ""; echo "voice off" ;;
+  on) rm -f "$CONF/mute" 2>/dev/null || failed; echo "voice on" ;;
+  off) save mute ""; send ""; echo "voice off" ;;
   stop) send ""; echo "stopped" ;;
   say) shift; send "$*" ;;
   voice)
     if [ -n "${2:-}" ]; then
-      if [ -f "$2" ]; then readlink -f "$2" >"$CONF/voice"
-      elif [ -f "$ROOT/voices/$2.wav" ]; then echo "$2" >"$CONF/voice"
+      if [ -f "$2" ]; then save voice "$(readlink -f "$2")"
+      elif [ -f "$ROOT/voices/$2.wav" ]; then save voice "$2"
       else echo "no voice called $2"; exit 1; fi
     fi
     echo "voice: $(cat "$CONF/voice" 2>/dev/null || echo baritone)   available: $(cd "$ROOT/voices" && ls ./*.wav | grep -v '\.en\.wav' | sed 's/^\.\///' | sed 's/\.wav$//' | tr '\n' ' ')" ;;
   volume)
     if [ -n "${2:-}" ]; then
       [[ "$2" =~ ^[0-9]{1,3}$ ]] && [ "$((10#$2))" -le 100 ] || { echo "volume is a number from 0 to 100"; exit 1; }
-      echo "$((10#$2))" >"$CONF/volume"
+      save volume "$((10#$2))"
     fi
     echo "volume: $(cat "$CONF/volume" 2>/dev/null || echo 80)" ;;
   setup) exec bash "$ROOT/lib/setup.sh" ;;
   status)
-    [ -x "$DATA/venv/bin/python" ] && [ -d "$DATA/VoxCPM2" ] || { echo "not set up yet: run cvoice setup"; exit 0; }
+    [ -x "$DATA/venv/bin/python" ] && [ -d "$DATA/VoxCPM2" ] || { echo "not set up yet: run bash $HERE setup"; exit 0; }
     [ -e "$CONF/mute" ] && echo "voice off" || echo "voice on"
     running && echo "loaded (GPU memory in use)" || echo "asleep (loads with the next message)"
     grep -E '^(ready|line|failed)|Error' "$LOG" 2>/dev/null | tail -3 ;;

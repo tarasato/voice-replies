@@ -1,4 +1,4 @@
-"""Speaks Claude's messages on this computer's speaker with VoxCPM2 (local, nothing leaves the machine).
+"""Speaks the agents' messages on this computer's speaker with VoxCPM2 (local, nothing leaves the machine).
 Started by hook.py when there is something to say; ends after IDLE seconds and frees the GPU memory."""
 import fcntl, json, os, queue, shutil, socket, subprocess, sys, threading, time
 
