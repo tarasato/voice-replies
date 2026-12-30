@@ -1,7 +1,7 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "voice-replies",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Reads your agent's answers aloud on this computer, in Thai, English and Russian, with a local model",
   "author": { "name": "tarasato", "url": "https://github.com/tarasato" },
   "homepage": "https://github.com/tarasato/voice-replies",

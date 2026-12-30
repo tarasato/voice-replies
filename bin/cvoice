@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# cvoice on | off | stop | status | voice [name or clip.wav] | volume [0-100] | say <text> | setup
+# cvoice on | off | stop | status | voice [name or clip.wav] | volume [0-100] | say <text> | setup | check | update
 set -u
 ROOT=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 DATA=${VOICE_REPLIES_HOME:-$HOME/.local/share/voice-replies}
@@ -30,6 +30,7 @@ case "${1:-status}" in
       save volume "$((10#$2))"
     fi
     echo "volume: $(cat "$CONF/volume" 2>/dev/null || echo 80)" ;;
+  check | update) exec python3 "$ROOT/lib/updates.py" "$1" ;;
   setup) exec bash "$ROOT/lib/setup.sh" ;;
   status)
     [ -x "$DATA/venv/bin/python" ] && [ -d "$DATA/VoxCPM2" ] || { echo "not set up yet: run bash $HERE setup"; exit 0; }

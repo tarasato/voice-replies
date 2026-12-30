@@ -38,6 +38,7 @@ The command is `/voice-replies:voice` in Claude Code, `$voice-replies:voice` in 
 | `voice deep` | change the voice: `baritone` (default), `deep`, or the path of a clip (put what it says in a `.txt` file beside it, and the same voice speaking English in `.en.wav` and `.en.txt` if you have it) |
 | `volume 60` | how loud, 0 to 100 (default 80); from the next sentence on |
 | `status` | muted or not, loaded or not, the last lines |
+| `check` / `update` | is there a newer version; install it (not from a chat in Hermes) |
 
 Only use a clip of someone's voice with their permission.
 
@@ -48,9 +49,11 @@ Only use a clip of someone's voice with their permission.
 
 | | Update | Remove |
 |---|---|---|
-| Claude Code | `claude plugin update voice-replies@voice-replies` | `claude plugin uninstall voice-replies@voice-replies` |
-| Codex | `codex plugin marketplace upgrade voice-replies` | `codex plugin remove voice-replies@voice-replies` |
+| Claude Code | `/voice-replies:voice update`, or in a shell `claude plugin marketplace update voice-replies && claude plugin update voice-replies@voice-replies` | `claude plugin uninstall voice-replies@voice-replies` |
+| Codex | `$voice-replies:voice update`, or in a shell `codex plugin marketplace upgrade voice-replies` | `codex plugin remove voice-replies@voice-replies` |
 | Hermes | type `/plugins update` in Hermes; it updates all your plugins | `hermes plugins remove voice-replies` |
+
+Claude Code says once a day, when a session starts, that a newer version is out. For that the plugin reads one public file of this repository on GitHub, once a day, and sends nothing about you. `NO_PLUGIN_UPDATE_CHECK=1` turns it off, for all my plugins. Nothing is installed by itself. Hermes looks for updates itself: `hermes plugins check-updates`.
 
 The model and its Python environment stay in `~/.local/share/voice-replies` (or `$VOICE_REPLIES_HOME`), the settings in `~/.config/voice-replies`. Delete them by hand.
 

@@ -1,6 +1,6 @@
 {
   "name": "voice-replies",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Reads your agent's answers aloud on this computer, in Thai, English and Russian, with a local model",
   "repository": "https://github.com/tarasato/voice-replies",
   "keywords": [
